@@ -539,7 +539,102 @@ These columns in your CSV are not directly used in the dashboard:
 
 ---
 
-## SECTION 9: YOUR DATA vs DASHBOARD EXAMPLE
+## SECTION 9: LOOKER STUDIO AGGREGATION SETTINGS
+
+### ⚠️ CRITICAL: Aggregation Method Selection
+
+Looker Studio defaults to **SUM** for numeric fields, which causes incorrect values. You MUST configure the correct aggregation method for each metric.
+
+### Common Error Example
+
+If you see impossibly high values like:
+- **Temp_Delta_F: 700.6°F** ← This is SUM of all rows, not actual temperature!
+- **Flow_Rate_GPM: 2.0** ← This is SUM of all flow readings!
+- **BTU_per_Hr: 11,474** ← This is SUM of all BTU readings!
+
+**The fix:** Change the aggregation from SUM to MAX or AVG.
+
+### Aggregation Method Guide
+
+| Aggregation | When to Use | Example Metrics |
+|-------------|-------------|-----------------|
+| **MAX** | For "current output" style metrics (shows peak/latest production) | `Temp_Delta_F`, `BTU_per_Hr`, `CO2_Reduction_MT_Hr`, `Flow_Rate_GPM` |
+| **AVG** | For average values over the time period | `Temp_Delta_F` (if showing average), `Solar_Irradiance_Wm2` |
+| **SUM** | Only for cumulative totals that need to be added up | Generally NOT used (our data has pre-calculated cumulative fields) |
+| **MAX** | For pre-calculated cumulative fields (to get the final accumulated value) | `Cumulative_BTU`, `Cumulative_Therms`, `Cumulative_CO2_MT`, `Est_Revenue_USD` |
+
+### Complete Field Configuration Table
+
+```
+┌─────────────────────────┬─────────────┬─────────────┬──────────────────────────┐
+│ FIELD NAME              │ WRONG       │ CORRECT     │ EXPECTED VALUE           │
+├─────────────────────────┼─────────────┼─────────────┼──────────────────────────┤
+│ Temp_Delta_F            │ SUM (700°F) │ MAX or AVG  │ 15-25°F (winter data)    │
+│ Flow_Rate_GPM           │ SUM (2.0)   │ MAX         │ 0.5 GPM                  │
+│ BTU_per_Hr              │ SUM         │ MAX         │ 3,272 BTU/Hr (peak)      │
+│ CO2_Reduction_MT_Hr     │ SUM         │ MAX         │ 0.000175 MT/Hr           │
+│ Collector_Temp_F        │ SUM         │ MAX or AVG  │ 71°F (peak)              │
+│ Return_Temp_F           │ SUM         │ MAX or AVG  │ 56°F                     │
+│ Solar_Irradiance_Wm2    │ SUM         │ AVG         │ 400-1000 W/m²            │
+├─────────────────────────┼─────────────┼─────────────┼──────────────────────────┤
+│ Cumulative_BTU          │ SUM         │ MAX         │ 1,912 BTU (final total)  │
+│ Cumulative_Therms       │ SUM         │ MAX         │ 0.019 Therms             │
+│ Cumulative_CO2_MT       │ SUM         │ MAX         │ 0.0001 MT                │
+│ Est_Revenue_USD         │ SUM         │ MAX         │ $0.04                    │
+└─────────────────────────┴─────────────┴─────────────┴──────────────────────────┘
+```
+
+### How to Change Aggregation in Looker Studio
+
+1. **Click on the scorecard/chart** in edit mode
+2. In the **Data panel** on the right, find the metric field
+3. Click the **dropdown arrow (▼)** next to the field name
+4. Select the correct aggregation method:
+
+```
+┌─────────────────────────────────┐
+│ DATA                            │
+│                                 │
+│ Metric                          │
+│ ┌─────────────────────────────┐ │
+│ │ Temp_Delta_F          ▼    │ │  ← Click dropdown
+│ └─────────────────────────────┘ │
+│                                 │
+│   ○ SUM        ← DEFAULT (wrong)│
+│   ○ AVG                         │
+│   ● MAX        ← SELECT THIS    │
+│   ○ MIN                         │
+│   ○ COUNT                       │
+│   ○ COUNT DISTINCT              │
+└─────────────────────────────────┘
+```
+
+### Why Pre-Calculated Cumulative Fields Use MAX
+
+The CSV contains running totals that accumulate over time:
+- Row 1: `Cumulative_BTU = 0`
+- Row 50: `Cumulative_BTU = 500`
+- Row 144: `Cumulative_BTU = 1,912` ← Final total
+
+Using **MAX** retrieves the final accumulated value (1,912), which is what you want to display.
+
+Using **SUM** would incorrectly add all the intermediate values together.
+
+### Verification Checklist
+
+After configuring aggregations, verify these values match:
+
+| Metric | Expected Range (Jan 18 Data) |
+|--------|------------------------------|
+| Temp_Delta_F | 0-25°F (NOT 700°F!) |
+| Flow_Rate_GPM | 0-0.5 GPM (NOT 2.0!) |
+| BTU_per_Hr | 0-3,300 BTU/Hr |
+| Cumulative_BTU | ~1,900 BTU |
+| Est_Revenue_USD | ~$0.04 |
+
+---
+
+## SECTION 10: YOUR DATA vs DASHBOARD EXAMPLE
 
 | Metric | Your Data (Jan 18) | Dashboard Example | Reason for Difference |
 |--------|-------------------|-------------------|----------------------|
@@ -551,3 +646,12 @@ These columns in your CSV are not directly used in the dashboard:
 | CO2/Hr | 0.000175 MT | 0.0013 MT | Proportional to BTU |
 
 **Conclusion:** Your January data represents a low-production winter day. The dashboard example values represent optimal summer production conditions.
+
+---
+
+## Document Revision History
+
+| Date | Change |
+|------|--------|
+| Initial | Created data mapping documentation |
+| Update | Added Section 9: Looker Studio Aggregation Settings to address 700°F error |
